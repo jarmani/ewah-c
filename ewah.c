@@ -28,6 +28,8 @@
 #define LIT1		(1ULL << 33)
 #define NWORDS(b)	((b) / 64 + ((b) % 64 != 0))
 
+enum { AND, OR, XOR, ANDNOT };
+
 static int
 grow(struct ewah *e, size_t n)
 {
@@ -295,6 +297,147 @@ ewah_count(const struct ewah *e)
 			n += __builtin_popcountll(e->buf[i++]);
 	}
 	return n;
+}
+
+static uint64_t
+op(int o, uint64_t a, uint64_t b)
+{
+	switch (o) {
+	case AND:
+		return a & b;
+	case OR:
+		return a | b;
+	case XOR:
+		return a ^ b;
+	default:
+		return a & ~b;
+	}
+}
+
+/*
+ * Walk both bitmaps together, the shorter one padded with zeroes:
+ * build the result into dst, or count its bits into cnt.
+ */
+static int
+merge(struct ewah *dst, uint64_t *cnt, const struct ewah *a,
+    const struct ewah *b, int o)
+{
+	struct ewah t;
+	struct ewah_iter ia, ib;
+	uint64_t n, w;
+	int ra, rb;
+
+	ewah_init(&t);
+	ewah_iter_init(&ia, a);
+	ewah_iter_init(&ib, b);
+	for (;;) {
+		ra = fill(&ia);
+		rb = fill(&ib);
+		if (!ra && !rb)
+			break;
+		if ((!ra || ia.run > 0) && (!rb || ib.run > 0)) {
+			if (!ra)
+				n = ib.run;
+			else if (!rb || ia.run < ib.run)
+				n = ia.run;
+			else
+				n = ib.run;
+			w = op(o, ra && ia.bit ? ~0ULL : 0,
+			    rb && ib.bit ? ~0ULL : 0);
+			if (ra)
+				ia.run -= n;
+			if (rb)
+				ib.run -= n;
+			if (cnt != NULL)
+				*cnt += w ? n * 64 : 0;
+			else if (addrun(&t, w != 0, n) == -1)
+				goto fail;
+		} else {
+			w = op(o, ra ? word(&ia) : 0, rb ? word(&ib) : 0);
+			if (cnt != NULL)
+				*cnt += __builtin_popcountll(w);
+			else if (addlit(&t, w) == -1)
+				goto fail;
+		}
+	}
+	if (dst != NULL) {
+		t.nbits = a->nbits > b->nbits ? a->nbits : b->nbits;
+		free(dst->buf);
+		*dst = t;
+	}
+	return 0;
+fail:
+	free(t.buf);
+	return -1;
+}
+
+int
+ewah_and(struct ewah *dst, const struct ewah *a, const struct ewah *b)
+{
+	return merge(dst, NULL, a, b, AND);
+}
+
+int
+ewah_or(struct ewah *dst, const struct ewah *a, const struct ewah *b)
+{
+	return merge(dst, NULL, a, b, OR);
+}
+
+int
+ewah_xor(struct ewah *dst, const struct ewah *a, const struct ewah *b)
+{
+	return merge(dst, NULL, a, b, XOR);
+}
+
+int
+ewah_andnot(struct ewah *dst, const struct ewah *a, const struct ewah *b)
+{
+	return merge(dst, NULL, a, b, ANDNOT);
+}
+
+static uint64_t
+count(const struct ewah *a, const struct ewah *b, int o)
+{
+	uint64_t n = 0;
+
+	merge(NULL, &n, a, b, o);
+	return n;
+}
+
+uint64_t
+ewah_andcount(const struct ewah *a, const struct ewah *b)
+{
+	return count(a, b, AND);
+}
+
+uint64_t
+ewah_orcount(const struct ewah *a, const struct ewah *b)
+{
+	return count(a, b, OR);
+}
+
+uint64_t
+ewah_xorcount(const struct ewah *a, const struct ewah *b)
+{
+	return count(a, b, XOR);
+}
+
+uint64_t
+ewah_andnotcount(const struct ewah *a, const struct ewah *b)
+{
+	return count(a, b, ANDNOT);
+}
+
+int
+ewah_equal(const struct ewah *a, const struct ewah *b)
+{
+	return count(a, b, XOR) == 0;
+}
+
+int
+ewah_intersects(const struct ewah *a, const struct ewah *b)
+{
+	return count(a, b, AND) != 0;
 }
 
 void

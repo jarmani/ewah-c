@@ -61,6 +61,17 @@ int	 ewah_pad(struct ewah *, uint64_t);
 int	 ewah_append(struct ewah *, const struct ewah *);
 uint64_t ewah_count(const struct ewah *);
 
+int	 ewah_and(struct ewah *, const struct ewah *, const struct ewah *);
+int	 ewah_or(struct ewah *, const struct ewah *, const struct ewah *);
+int	 ewah_xor(struct ewah *, const struct ewah *, const struct ewah *);
+int	 ewah_andnot(struct ewah *, const struct ewah *, const struct ewah *);
+uint64_t ewah_andcount(const struct ewah *, const struct ewah *);
+uint64_t ewah_orcount(const struct ewah *, const struct ewah *);
+uint64_t ewah_xorcount(const struct ewah *, const struct ewah *);
+uint64_t ewah_andnotcount(const struct ewah *, const struct ewah *);
+int	 ewah_equal(const struct ewah *, const struct ewah *);
+int	 ewah_intersects(const struct ewah *, const struct ewah *);
+
 void	 ewah_iter_init(struct ewah_iter *, const struct ewah *);
 int	 ewah_iter_next(struct ewah_iter *, uint64_t *);
 int	 ewah_iter_word(struct ewah_iter *, uint64_t *);
