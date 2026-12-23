@@ -26,6 +26,7 @@
 #define LIT(m)		((m) >> 33)
 #define RUN1		(1ULL << 1)
 #define LIT1		(1ULL << 33)
+#define NWORDS(b)	((b) / 64 + ((b) % 64 != 0))
 
 static int
 grow(struct ewah *e, size_t n)
@@ -224,6 +225,59 @@ ewah_get(const struct ewah *e, uint64_t i)
 		it.p += it.lit;
 		it.lit = 0;
 	}
+	return 0;
+}
+
+int
+ewah_addword(struct ewah *e, uint64_t w, unsigned int nbits)
+{
+	if (nbits == 0 || nbits > 64 || e->words >= UINT64_MAX / 64) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (grow(e, 2) == -1)
+		return -1;
+	addlit(e, w);
+	e->nbits = (e->words - 1) * 64 + nbits;
+	return 0;
+}
+
+int
+ewah_pad(struct ewah *e, uint64_t nbits)
+{
+	uint64_t n = NWORDS(nbits);
+
+	if (nbits <= e->nbits)
+		return 0;
+	if (n > e->words) {
+		if (grow(e, 1 + (n - e->words) / RUNMAX) == -1)
+			return -1;
+		addrun(e, 0, n - e->words);
+	}
+	e->nbits = nbits;
+	return 0;
+}
+
+int
+ewah_append(struct ewah *e, const struct ewah *x)
+{
+	size_t i = 0;
+	uint64_t m, k;
+
+	if (e->nbits % 64 != 0 || x->nbits > UINT64_MAX - e->nbits ||
+	    e == x) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (grow(e, 3 * x->len + 2) == -1)
+		return -1;
+	while (i < x->len) {
+		m = x->buf[i++];
+		addrun(e, m & 1, RUN(m));
+		for (k = LIT(m); k > 0; k--)
+			addlit(e, x->buf[i++]);
+	}
+	e->nbits += x->nbits;
 	return 0;
 }
 

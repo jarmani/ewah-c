@@ -56,6 +56,9 @@ int	 ewah_copy(struct ewah *, const struct ewah *);
 
 int	 ewah_set(struct ewah *, uint64_t);
 int	 ewah_get(const struct ewah *, uint64_t);
+int	 ewah_addword(struct ewah *, uint64_t, unsigned int);
+int	 ewah_pad(struct ewah *, uint64_t);
+int	 ewah_append(struct ewah *, const struct ewah *);
 uint64_t ewah_count(const struct ewah *);
 
 void	 ewah_iter_init(struct ewah_iter *, const struct ewah *);
