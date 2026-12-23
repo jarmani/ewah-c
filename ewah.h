@@ -39,6 +39,14 @@ struct ewah {
 	uint64_t	 nbits;		/* size in bits */
 };
 
+struct ewah_iter {
+	const uint64_t	*p, *end;
+	uint64_t	 run, lit;	/* left in the current marker */
+	uint64_t	 pos;		/* index of the next word */
+	uint64_t	 w;		/* bits left in the current word */
+	int		 bit;
+};
+
 #define EWAH_INITIALIZER	{ NULL, 0, 0, 0, 0, 0 }
 
 void	 ewah_init(struct ewah *);
@@ -47,6 +55,12 @@ void	 ewah_clear(struct ewah *);
 int	 ewah_copy(struct ewah *, const struct ewah *);
 
 int	 ewah_set(struct ewah *, uint64_t);
+int	 ewah_get(const struct ewah *, uint64_t);
+uint64_t ewah_count(const struct ewah *);
+
+void	 ewah_iter_init(struct ewah_iter *, const struct ewah *);
+int	 ewah_iter_next(struct ewah_iter *, uint64_t *);
+int	 ewah_iter_word(struct ewah_iter *, uint64_t *);
 
 #ifdef __cplusplus
 }

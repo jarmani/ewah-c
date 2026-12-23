@@ -114,6 +114,34 @@ poplast(struct ewah *e)
 	return w;
 }
 
+static int
+fill(struct ewah_iter *it)
+{
+	uint64_t m;
+
+	while (it->run == 0 && it->lit == 0) {
+		if (it->p == it->end)
+			return 0;
+		m = *it->p++;
+		it->bit = m & 1;
+		it->run = RUN(m);
+		it->lit = LIT(m);
+	}
+	return 1;
+}
+
+static uint64_t
+word(struct ewah_iter *it)
+{
+	it->pos++;
+	if (it->run > 0) {
+		it->run--;
+		return it->bit ? ~0ULL : 0;
+	}
+	it->lit--;
+	return *it->p++;
+}
+
 void
 ewah_init(struct ewah *e)
 {
@@ -174,4 +202,78 @@ ewah_set(struct ewah *e, uint64_t i)
 	addlit(e, w | 1ULL << (i % 64));
 	e->nbits = i + 1;
 	return 0;
+}
+
+int
+ewah_get(const struct ewah *e, uint64_t i)
+{
+	struct ewah_iter it;
+	uint64_t n = i / 64;
+
+	if (i >= e->nbits)
+		return 0;
+	ewah_iter_init(&it, e);
+	while (fill(&it)) {
+		if (n < it.run)
+			return it.bit;
+		n -= it.run;
+		it.run = 0;
+		if (n < it.lit)
+			return (it.p[n] >> (i % 64)) & 1;
+		n -= it.lit;
+		it.p += it.lit;
+		it.lit = 0;
+	}
+	return 0;
+}
+
+uint64_t
+ewah_count(const struct ewah *e)
+{
+	size_t i = 0;
+	uint64_t m, k, n = 0;
+
+	while (i < e->len) {
+		m = e->buf[i++];
+		if (m & 1)
+			n += RUN(m) * 64;
+		for (k = LIT(m); k > 0; k--)
+			n += __builtin_popcountll(e->buf[i++]);
+	}
+	return n;
+}
+
+void
+ewah_iter_init(struct ewah_iter *it, const struct ewah *e)
+{
+	memset(it, 0, sizeof(*it));
+	it->p = e->buf;
+	it->end = e->buf + e->len;
+}
+
+int
+ewah_iter_next(struct ewah_iter *it, uint64_t *bit)
+{
+	while (it->w == 0) {
+		if (!fill(it))
+			return 0;
+		if (it->run > 0 && !it->bit) {
+			it->pos += it->run;
+			it->run = 0;
+			continue;
+		}
+		it->w = word(it);
+	}
+	*bit = (it->pos - 1) * 64 + __builtin_ctzll(it->w);
+	it->w &= it->w - 1;
+	return 1;
+}
+
+int
+ewah_iter_word(struct ewah_iter *it, uint64_t *w)
+{
+	if (!fill(it))
+		return 0;
+	*w = word(it);
+	return 1;
 }
