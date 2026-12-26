@@ -1,0 +1,14 @@
+*.o
+*.log
+*.out
+*.bin
+/tests/bench
+/tests/bench-up
+/tests/ctest
+/tests/difftest
+/tests/difftest-up
+/tests/failtest
+/tests/unit
+/tests/unit.cpp
+/tests/upstream/
+/tests/upstream.tmp/
