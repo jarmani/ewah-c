@@ -502,3 +502,86 @@ ewah_iter_word(struct ewah_iter *it, uint64_t *w)
 	*w = word(it);
 	return 1;
 }
+
+/*
+ * Serialized form: [size in bits] number of words, words, all 64-bit
+ * in host order. An empty bitmap is written as a single empty marker.
+ */
+size_t
+ewah_size(const struct ewah *e, int withbits)
+{
+	return (withbits ? 16 : 8) + 8 * (e->len > 0 ? e->len : 1);
+}
+
+size_t
+ewah_write(const struct ewah *e, void *buf, size_t cap, int withbits)
+{
+	unsigned char *p = buf;
+	uint64_t n = e->len > 0 ? e->len : 1, zero = 0;
+	size_t size = ewah_size(e, withbits);
+
+	if (cap < size)
+		return 0;
+	if (withbits) {
+		memcpy(p, &e->nbits, 8);
+		p += 8;
+	}
+	memcpy(p, &n, 8);
+	p += 8;
+	memcpy(p, e->len > 0 ? e->buf : &zero, 8 * n);
+	return size;
+}
+
+static uint64_t
+get64(const unsigned char *p, uint64_t i)
+{
+	uint64_t w;
+
+	memcpy(&w, p + 8 * i, 8);
+	return w;
+}
+
+size_t
+ewah_read(struct ewah *e, const void *buf, size_t cap, int withbits)
+{
+	const unsigned char *p = buf;
+	struct ewah t;
+	uint64_t nbits = 0, n, m, k, i, words = 0;
+	size_t hdr = withbits ? 16 : 8;
+
+	ewah_init(&t);
+	if (cap < hdr)
+		goto inval;
+	if (withbits)
+		nbits = get64(p, 0);
+	n = get64(p, withbits ? 1 : 0);
+	p += hdr;
+	if (n > (cap - hdr) / 8)
+		goto inval;
+	for (i = 0; i < n; ) {
+		m = get64(p, i++);
+		if (LIT(m) > n - i ||
+		    RUN(m) + LIT(m) > UINT64_MAX / 64 - words)
+			goto inval;
+		words += RUN(m) + LIT(m);
+		if (addrun(&t, m & 1, RUN(m)) == -1)
+			goto fail;
+		for (k = LIT(m); k > 0; k--)
+			if (addlit(&t, get64(p, i++)) == -1)
+				goto fail;
+	}
+	if (!withbits)
+		nbits = t.words * 64;
+	if (NWORDS(nbits) < t.words)
+		goto inval;
+	if (ewah_pad(&t, nbits) == -1)
+		goto fail;
+	free(e->buf);
+	*e = t;
+	return hdr + 8 * n;
+inval:
+	errno = EINVAL;
+fail:
+	free(t.buf);
+	return 0;
+}

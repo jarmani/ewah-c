@@ -77,6 +77,10 @@ void	 ewah_iter_init(struct ewah_iter *, const struct ewah *);
 int	 ewah_iter_next(struct ewah_iter *, uint64_t *);
 int	 ewah_iter_word(struct ewah_iter *, uint64_t *);
 
+size_t	 ewah_size(const struct ewah *, int);
+size_t	 ewah_write(const struct ewah *, void *, size_t, int);
+size_t	 ewah_read(struct ewah *, const void *, size_t, int);
+
 #ifdef __cplusplus
 }
 #endif
