@@ -90,6 +90,10 @@ setget(void)
 	/* addword starts a new word */
 	CHECK(ewah_addword(&a, 0x5, 3) == 0);
 	CHECK(a.nbits == (big / 64 + 1) * 64 + 3 && ewah_count(&a) == 67);
+	/* bits past the size are dropped */
+	ewah_clear(&a);
+	CHECK(ewah_addword(&a, ~0ULL, 3) == 0);
+	CHECK(a.nbits == 3 && ewah_count(&a) == 3);
 	ewah_free(&a);
 	ewah_free(&n);
 }

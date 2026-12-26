@@ -237,6 +237,8 @@ ewah_addword(struct ewah *e, uint64_t w, unsigned int nbits)
 		errno = EINVAL;
 		return -1;
 	}
+	if (nbits < 64)
+		w &= (1ULL << nbits) - 1;
 	if (grow(e, 2) == -1)
 		return -1;
 	addlit(e, w);
