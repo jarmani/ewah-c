@@ -65,6 +65,7 @@ int	 ewah_and(struct ewah *, const struct ewah *, const struct ewah *);
 int	 ewah_or(struct ewah *, const struct ewah *, const struct ewah *);
 int	 ewah_xor(struct ewah *, const struct ewah *, const struct ewah *);
 int	 ewah_andnot(struct ewah *, const struct ewah *, const struct ewah *);
+int	 ewah_not(struct ewah *, const struct ewah *);
 uint64_t ewah_andcount(const struct ewah *, const struct ewah *);
 uint64_t ewah_orcount(const struct ewah *, const struct ewah *);
 uint64_t ewah_xorcount(const struct ewah *, const struct ewah *);

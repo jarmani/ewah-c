@@ -440,6 +440,34 @@ ewah_intersects(const struct ewah *a, const struct ewah *b)
 	return count(a, b, AND) != 0;
 }
 
+int
+ewah_not(struct ewah *dst, const struct ewah *src)
+{
+	struct ewah t;
+	size_t i = 0;
+	uint64_t m, k, w;
+
+	/* no literal is clean, nor will its complement be */
+	ewah_init(&t);
+	if (ewah_copy(&t, src) == -1 || grow(&t, 2) == -1) {
+		free(t.buf);
+		return -1;
+	}
+	while (i < t.len) {
+		m = t.buf[i];
+		t.buf[i++] = RUN(m) > 0 ? m ^ 1 : m;
+		for (k = LIT(m); k > 0; k--, i++)
+			t.buf[i] = ~t.buf[i];
+	}
+	if (t.nbits % 64 != 0) {
+		w = poplast(&t);
+		addlit(&t, w & ((1ULL << (t.nbits % 64)) - 1));
+	}
+	free(dst->buf);
+	*dst = t;
+	return 0;
+}
+
 void
 ewah_iter_init(struct ewah_iter *it, const struct ewah *e)
 {
