@@ -62,8 +62,6 @@ addrun(struct ewah *e, int bit, uint64_t n)
 
 	while (n > 0) {
 		m = e->len > 0 ? &e->buf[e->rlw] : NULL;
-		if (m != NULL && RUN(*m) == 0 && LIT(*m) == 0)
-			*m = bit;
 		if (m == NULL || LIT(*m) != 0 || (*m & 1) != (uint64_t)bit ||
 		    RUN(*m) == RUNMAX) {
 			if (grow(e, 1) == -1)
@@ -100,11 +98,12 @@ addlit(struct ewah *e, uint64_t w)
 	return 0;
 }
 
-/* Remove the last word and return it. */
+/* Remove the last word and return it and an emptied marker goes too. */
 static uint64_t
 poplast(struct ewah *e)
 {
 	uint64_t *m = &e->buf[e->rlw], w;
+	size_t i;
 
 	if (LIT(*m) > 0) {
 		w = e->buf[--e->len];
@@ -114,6 +113,11 @@ poplast(struct ewah *e)
 		*m -= RUN1;
 	}
 	e->words--;
+	if (RUN(*m) == 0 && LIT(*m) == 0) {
+		e->len--;
+		for (i = e->rlw = 0; i < e->len; i += 1 + LIT(e->buf[i]))
+			e->rlw = i;
+	}
 	return w;
 }
 
