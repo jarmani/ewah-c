@@ -56,8 +56,13 @@ regress: ${PROGS}
 	./difftest-up -r our.bin > /dev/null
 	diff -u up.out our.out
 
+bench: bench.c bench-up.cpp ewah.o ${UP}
+	${CC} ${CFLAGS} -o $@ bench.c ewah.o
+	${CXX} ${CXXFLAGS} -I${UP}/include -o bench-up bench-up.cpp
+	@echo "== ours"; ./bench; echo "== upstream"; ./bench-up
+
 clean:
-	rm -f ${PROGS} *.o unit.cpp unit.log *.out *.bin *.orig *.log
+	rm -f ${PROGS} bench bench-up *.o unit.cpp unit.log *.out *.bin *.orig *.log
 
 distclean: clean
 	rm -rf ${UP} ${UP}.tmp
