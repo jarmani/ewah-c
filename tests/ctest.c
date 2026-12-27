@@ -156,6 +156,17 @@ serial(void)
 	w[1] = 1;
 	w[2] = 2ULL << 1 | 1;	/* two words of ones */
 	CHECK(ewah_read(&b, w, 24, 1) == 0 && errno == EINVAL);
+	/* bits set past the size, in a literal and in a run */
+	w[0] = 3;
+	w[1] = 2;
+	w[2] = 1ULL << 33;
+	w[3] = 0xff;
+	CHECK(ewah_read(&b, w, 32, 1) == 0 && errno == EINVAL);
+	w[3] = 0x7;
+	CHECK(ewah_read(&b, w, 32, 1) == 32 && ewah_count(&b) == 3);
+	w[1] = 1;
+	w[2] = 1ULL << 1 | 1;
+	CHECK(ewah_read(&b, w, 24, 1) == 0 && errno == EINVAL);
 	/* larger: padded; non canonical: rewritten */
 	w[0] = 1000;
 	w[1] = 2;

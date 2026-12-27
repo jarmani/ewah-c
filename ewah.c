@@ -580,6 +580,13 @@ ewah_read(struct ewah *e, const void *buf, size_t cap, int withbits)
 		nbits = t.words * 64;
 	if (NWORDS(nbits) < t.words)
 		goto inval;
+	/* no bit past the size */
+	if (nbits % 64 != 0 && NWORDS(nbits) == t.words) {
+		m = t.buf[t.rlw];
+		k = LIT(m) > 0 ? t.buf[t.len - 1] : (m & 1) ? ~0ULL : 0;
+		if (k >> (nbits % 64) != 0)
+			goto inval;
+	}
 	if (ewah_pad(&t, nbits) == -1)
 		goto fail;
 	free(e->buf);
