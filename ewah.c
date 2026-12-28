@@ -336,6 +336,8 @@ merge(struct ewah *dst, uint64_t *cnt, const struct ewah *a,
 	ewah_init(&t);
 	ewah_iter_init(&ia, a);
 	ewah_iter_init(&ib, b);
+	if (dst != NULL && grow(&t, a->len + b->len) == -1)
+		return -1;
 	for (;;) {
 		ra = fill(&ia);
 		rb = fill(&ib);
