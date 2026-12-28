@@ -578,7 +578,8 @@ ewah_read(struct ewah *e, const void *buf, size_t cap, int withbits)
 	}
 	if (!withbits)
 		nbits = t.words * 64;
-	if (NWORDS(nbits) < t.words)
+	/* missing words are padded, within reason */
+	if (NWORDS(nbits) < t.words || NWORDS(nbits) - t.words > RUNMAX)
 		goto inval;
 	/* no bit past the size */
 	if (nbits % 64 != 0 && NWORDS(nbits) == t.words) {

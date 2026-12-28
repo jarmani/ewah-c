@@ -174,6 +174,15 @@ serial(void)
 	w[3] = 0;
 	CHECK(ewah_read(&b, w, 32, 1) == 32);
 	CHECK(b.nbits == 1000 && b.words == 16 && b.len == 1);
+	/* as many missing words as a marker can count, then one more */
+	w[0] = 0xffffffffULL * 64;
+	w[1] = 1;
+	w[2] = 0;
+	CHECK(ewah_read(&b, w, 24, 1) == 24 && b.nbits == w[0] && b.len == 1);
+	w[0]++;
+	CHECK(ewah_read(&b, w, 24, 1) == 0 && errno == EINVAL);
+	w[0] = UINT64_MAX;
+	CHECK(ewah_read(&b, w, 24, 1) == 0 && errno == EINVAL);
 	/* without the size */
 	w[0] = 1;
 	w[1] = 3ULL << 1 | 1;

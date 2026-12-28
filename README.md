@@ -42,8 +42,8 @@ buffer that replaces `dst` on success.
 - `ewah_addword` counts `nbits` from the start of the new word, upstream
   from the current size
 - `ewah_read` without the size in bits takes words * 64, upstream 0
-- `ewah_read` refuses files with more words than their size in bits, or
-  with bits set past it
+- `ewah_read` refuses files with more words than their size in bits,
+  with bits set past it, or with 2^32 words or more missing
 - No 16/32-bit words, raw iterator, BoolArray or statistics
 
 ## Tests
