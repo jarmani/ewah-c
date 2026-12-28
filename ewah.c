@@ -322,11 +322,12 @@ op(int o, uint64_t a, uint64_t b)
 
 /*
  * Walk both bitmaps together, the shorter one padded with zeroes:
- * build the result into dst, or count its bits into cnt.
+ * build the result into dst, or count its bits into cnt, only until
+ * there are some if any is set.
  */
 static int
 merge(struct ewah *dst, uint64_t *cnt, const struct ewah *a,
-    const struct ewah *b, int o)
+    const struct ewah *b, int o, int any)
 {
 	struct ewah t;
 	struct ewah_iter ia, ib;
@@ -341,7 +342,7 @@ merge(struct ewah *dst, uint64_t *cnt, const struct ewah *a,
 	for (;;) {
 		ra = fill(&ia);
 		rb = fill(&ib);
-		if (!ra && !rb)
+		if ((!ra && !rb) || (any && *cnt != 0))
 			break;
 		if ((!ra || ia.run > 0) && (!rb || ib.run > 0)) {
 			if (!ra)
@@ -382,70 +383,70 @@ fail:
 int
 ewah_and(struct ewah *dst, const struct ewah *a, const struct ewah *b)
 {
-	return merge(dst, NULL, a, b, AND);
+	return merge(dst, NULL, a, b, AND, 0);
 }
 
 int
 ewah_or(struct ewah *dst, const struct ewah *a, const struct ewah *b)
 {
-	return merge(dst, NULL, a, b, OR);
+	return merge(dst, NULL, a, b, OR, 0);
 }
 
 int
 ewah_xor(struct ewah *dst, const struct ewah *a, const struct ewah *b)
 {
-	return merge(dst, NULL, a, b, XOR);
+	return merge(dst, NULL, a, b, XOR, 0);
 }
 
 int
 ewah_andnot(struct ewah *dst, const struct ewah *a, const struct ewah *b)
 {
-	return merge(dst, NULL, a, b, ANDNOT);
+	return merge(dst, NULL, a, b, ANDNOT, 0);
 }
 
 static uint64_t
-count(const struct ewah *a, const struct ewah *b, int o)
+count(const struct ewah *a, const struct ewah *b, int o, int any)
 {
 	uint64_t n = 0;
 
-	merge(NULL, &n, a, b, o);
+	merge(NULL, &n, a, b, o, any);
 	return n;
 }
 
 uint64_t
 ewah_andcount(const struct ewah *a, const struct ewah *b)
 {
-	return count(a, b, AND);
+	return count(a, b, AND, 0);
 }
 
 uint64_t
 ewah_orcount(const struct ewah *a, const struct ewah *b)
 {
-	return count(a, b, OR);
+	return count(a, b, OR, 0);
 }
 
 uint64_t
 ewah_xorcount(const struct ewah *a, const struct ewah *b)
 {
-	return count(a, b, XOR);
+	return count(a, b, XOR, 0);
 }
 
 uint64_t
 ewah_andnotcount(const struct ewah *a, const struct ewah *b)
 {
-	return count(a, b, ANDNOT);
+	return count(a, b, ANDNOT, 0);
 }
 
 int
 ewah_equal(const struct ewah *a, const struct ewah *b)
 {
-	return count(a, b, XOR) == 0;
+	return count(a, b, XOR, 1) == 0;
 }
 
 int
 ewah_intersects(const struct ewah *a, const struct ewah *b)
 {
-	return count(a, b, AND) != 0;
+	return count(a, b, AND, 1) != 0;
 }
 
 int
