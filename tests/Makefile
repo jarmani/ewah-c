@@ -56,10 +56,20 @@ regress: ${PROGS}
 	./difftest-up -r our.bin > /dev/null
 	diff -u up.out our.out
 
-bench: bench.c bench-up.cpp ewah.o ${UP}
+bench: bench.c bench.h ewah.o
 	${CC} ${CFLAGS} -o $@ bench.c ewah.o
-	${CXX} ${CXXFLAGS} -I${UP}/include -o bench-up bench-up.cpp
-	@echo "== ours"; ./bench; echo "== upstream"; ./bench-up
+
+bench-up: ${UP} bench-up.cpp bench.h
+	${CXX} ${CXXFLAGS} -I${UP}/include -o $@ bench-up.cpp
+
+# ms per call, and the ratio
+run-bench: bench bench-up
+	./bench > bench.out
+	./bench-up > bench-up.out
+	@paste -d ' ' bench.out bench-up.out | awk '$$2 == "check" { \
+	    if ($$3 != $$6) { print "check differs:", $$0; exit 1 } next } \
+	    { printf "%-7s %-11s %9.4f %9.4f  x%.2f\n", $$1, $$2, $$3, $$6, \
+	    ($$6 > 0 ? $$3 / $$6 : 0) }'
 
 clean:
 	rm -f ${PROGS} bench bench-up *.o unit.cpp unit.log *.out *.bin *.orig *.log
@@ -67,4 +77,4 @@ clean:
 distclean: clean
 	rm -rf ${UP} ${UP}.tmp
 
-.PHONY: all regress clean distclean
+.PHONY: all regress run-bench clean distclean

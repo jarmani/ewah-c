@@ -16,51 +16,43 @@
 
 /* Same measures as bench-up.cpp. */
 
-#include <stdint.h>
-#include <stdio.h>
-#include <time.h>
-
 #include "../ewah.h"
-
-static double
-now(void)
-{
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return t.tv_sec + t.tv_nsec / 1e9;
-}
+#include "bench.h"
 
 int
 main(void)
 {
-	struct ewah a = EWAH_INITIALIZER, b = EWAH_INITIALIZER;
-	struct ewah r = EWAH_INITIALIZER;
-	uint64_t x = 1, p = 0, q = 0, s = 0;
-	double t;
-	int i;
+	const struct set *s;
+	uint64_t n;
+	int k;
 
-	for (i = 0; i < 2000000; i++) {
-		x ^= x << 13;
-		x ^= x >> 7;
-		x ^= x << 17;
-		p += 1 + x % 200;
-		q += 1 + (x >> 20) % 50;
-		if (ewah_set(&a, p) == -1 || ewah_set(&b, q) == -1)
+	for (s = sets; s < sets + NSETS; s++) {
+		struct ewah a = EWAH_INITIALIZER, b = EWAH_INITIALIZER;
+		struct ewah c = EWAH_INITIALIZER, r = EWAH_INITIALIZER;
+		struct gen ga = { 1, 0, 0 }, gb = { 2, 0, 0 };
+
+		for (k = 0; k < NBITS; k++)
+			if (ewah_set(&a, next(&ga, s->gapa, s->run)) == -1 ||
+			    ewah_set(&b, next(&gb, s->gapb, s->run)) == -1)
+				return 1;
+		if (ewah_copy(&c, &a) == -1)
 			return 1;
+		n = 0;
+		TIME("and", ewah_and(&r, &a, &b));
+		TIME("or", ewah_or(&r, &a, &b));
+		TIME("xor", ewah_xor(&r, &a, &b));
+		TIME("andnot", ewah_andnot(&r, &a, &b));
+		TIME("not", ewah_not(&r, &a));
+		TIME("andcount", n += ewah_andcount(&a, &b));
+		TIME("orcount", n += ewah_orcount(&a, &b));
+		TIME("count", n += ewah_count(&a));
+		TIME("equal", n += ewah_equal(&a, &c));
+		TIME("intersects", n += ewah_intersects(&a, &b));
+		printf("%s check %llu\n", s->name, (unsigned long long)n);
+		ewah_free(&a);
+		ewah_free(&b);
+		ewah_free(&c);
+		ewah_free(&r);
 	}
-#define TIME(name, expr) do {						\
-	t = now();							\
-	for (i = 0; i < 20; i++)					\
-		expr;							\
-	printf("%-9s %.3f\n", name, now() - t);			\
-} while (0)
-	TIME("and", ewah_and(&r, &a, &b));
-	TIME("or", ewah_or(&r, &a, &b));
-	TIME("xor", ewah_xor(&r, &a, &b));
-	TIME("andcount", s += ewah_andcount(&a, &b));
-	TIME("not", ewah_not(&r, &a));
-	TIME("count", s += ewah_count(&a));
-	printf("check %llu\n", (unsigned long long)s);
 	return 0;
 }

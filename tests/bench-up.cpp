@@ -16,50 +16,37 @@
 
 /* Same measures as bench.c, with upstream. */
 
-#include <stdint.h>
-#include <stdio.h>
-#include <time.h>
-
 #include "ewah/ewah.h"
-
-static double
-now(void)
-{
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return t.tv_sec + t.tv_nsec / 1e9;
-}
+#include "bench.h"
 
 int
 main(void)
 {
-	ewah::EWAHBoolArray<uint64_t> a, b, r;
-	uint64_t x = 1, p = 0, q = 0, s = 0;
-	double t;
-	int i;
+	const struct set *s;
+	uint64_t n;
+	int k;
 
-	for (i = 0; i < 2000000; i++) {
-		x ^= x << 13;
-		x ^= x >> 7;
-		x ^= x << 17;
-		p += 1 + x % 200;
-		q += 1 + (x >> 20) % 50;
-		a.set(p);
-		b.set(q);
+	for (s = sets; s < sets + NSETS; s++) {
+		ewah::EWAHBoolArray<uint64_t> a, b, c, r;
+		struct gen ga = { 1, 0, 0 }, gb = { 2, 0, 0 };
+
+		for (k = 0; k < NBITS; k++) {
+			a.set(next(&ga, s->gapa, s->run));
+			b.set(next(&gb, s->gapb, s->run));
+		}
+		c = a;
+		n = 0;
+		TIME("and", a.logicaland(b, r));
+		TIME("or", a.logicalor(b, r));
+		TIME("xor", a.logicalxor(b, r));
+		TIME("andnot", a.logicalandnot(b, r));
+		TIME("not", a.logicalnot(r));
+		TIME("andcount", n += a.logicalandcount(b));
+		TIME("orcount", n += a.logicalorcount(b));
+		TIME("count", n += a.numberOfOnes());
+		TIME("equal", n += a == c);
+		TIME("intersects", n += a.intersects(b));
+		printf("%s check %llu\n", s->name, (unsigned long long)n);
 	}
-#define TIME(name, expr) do {						\
-	t = now();							\
-	for (i = 0; i < 20; i++)					\
-		expr;							\
-	printf("%-9s %.3f\n", name, now() - t);			\
-} while (0)
-	TIME("and", a.logicaland(b, r));
-	TIME("or", a.logicalor(b, r));
-	TIME("xor", a.logicalxor(b, r));
-	TIME("andcount", s += a.logicalandcount(b));
-	TIME("not", a.logicalnot(r));
-	TIME("count", s += a.numberOfOnes());
-	printf("check %llu\n", (unsigned long long)s);
 	return 0;
 }
